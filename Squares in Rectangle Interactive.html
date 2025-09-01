@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Step 2: Rectangle to Squares Interactive</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h2 {
+            color: #333;
+        }
+
+        #instructions {
+            max-width: 700px;
+            margin-bottom: 20px;
+            color: #555;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        #inputs {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="number"] {
+            width: 60px;
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 6px 14px;
+            font-size: 14px;
+            border: none;
+            border-radius: 4px;
+            background-color: #0078d4;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        button:hover {
+            background-color: #005a9e;
+        }
+
+        canvas {
+            border: 2px solid #ccc;
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 2px 2px 6px rgba(0,0,0,0.1);
+            display: block;
+        }
+
+        #countDisplay {
+            margin-top: 10px;
+            font-weight: bold;
+            color: #0078d4;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <h2>Rectangle to Squares Interactive</h2>
+    <div id="instructions">
+        Enter the rectangle's length, breadth, and square size, then click "Update Rectangle".  
+        Click inside the rectangle to place squares. Drag squares to adjust.  
+        The number of squares fully inside updates automatically.  
+        Subtle grid lines every 1 cm help you align squares.
+    </div>
+    <div id="inputs">
+        Length (cm): <input type="number" id="rectLength" value="16">
+        Breadth (cm): <input type="number" id="rectBreadth" value="9">
+        Square Size (cm): <input type="number" id="squareSizeInput" value="2">
+        <button id="updateBtn">Update Rectangle</button>
+    </div>
+    <canvas id="canvas" width="1100" height="600"></canvas>
+    <div id="countDisplay"></div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const scale = 40; // pixels per cm
+        let rectX = 100;
+        let rectY = 100;
+        let rectWidth = 16 * scale;
+        let rectHeight = 9 * scale;
+        let squareSize = 2 * scale;
+
+        let squares = [];
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw rectangle border
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(rectX, rectY, rectWidth, rectHeight);
+
+            // Draw subtle grid lines every 1 cm
+            ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i < rectWidth/scale; i++) {
+                ctx.beginPath();
+                ctx.moveTo(rectX + i*scale, rectY);
+                ctx.lineTo(rectX + i*scale, rectY + rectHeight);
+                ctx.stroke();
+            }
+            for (let j = 1; j < rectHeight/scale; j++) {
+                ctx.beginPath();
+                ctx.moveTo(rectX, rectY + j*scale);
+                ctx.lineTo(rectX + rectWidth, rectY + j*scale);
+                ctx.stroke();
+            }
+
+            // Draw rectangle dimensions
+            ctx.fillStyle = '#333';
+            ctx.font = "16px Segoe UI";
+            ctx.fillText(`${rectWidth/scale} cm`, rectX + rectWidth/2 - 20, rectY - 10);
+            ctx.save();
+            ctx.translate(rectX - 30, rectY + rectHeight/2);
+            ctx.rotate(-Math.PI/2);
+            ctx.fillText(`${rectHeight/scale} cm`, 0, 0);
+            ctx.restore();
+
+            // Draw all placed squares
+            squares.forEach(s => {
+                ctx.fillStyle = 'rgba(0, 120, 215, 0.6)';
+                ctx.fillRect(s.x, s.y, squareSize, squareSize);
+                ctx.strokeStyle = '#005a9e';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(s.x, s.y, squareSize, squareSize);
+            });
+
+            updateCount();
+        }
+
+        function updateCount() {
+            const count = squares.filter(s =>
+                s.x >= rectX && s.y >= rectY &&
+                s.x + squareSize <= rectX + rectWidth &&
+                s.y + squareSize <= rectY + rectHeight
+            ).length;
+            document.getElementById('countDisplay').innerText = `Squares fully inside rectangle: ${count}`;
+        }
+
+        let dragIndex = -1;
+
+        canvas.addEventListener('mousedown', function(e){
+            const rect = canvas.getBoundingClientRect();
+            let mx = e.clientX - rect.left;
+            let my = e.clientY - rect.top;
+
+            dragIndex = squares.findIndex(s => mx > s.x && mx < s.x+squareSize && my > s.y && my < s.y+squareSize);
+            if(dragIndex >= 0) squares[dragIndex].dragging = true;
+            else {
+                let snappedX = rectX + Math.floor((mx - rectX)/squareSize) * squareSize;
+                let snappedY = rectY + Math.floor((my - rectY)/squareSize) * squareSize;
+                if(snappedX >= rectX && snappedX + squareSize <= rectX+rectWidth &&
+                   snappedY >= rectY && snappedY + squareSize <= rectY+rectHeight){
+                    squares.push({x: snappedX, y: snappedY, dragging: false});
+                }
+            }
+            draw();
+        });
+
+        canvas.addEventListener('mousemove', function(e){
+            if(dragIndex >=0 && squares[dragIndex].dragging){
+                const rect = canvas.getBoundingClientRect();
+                let mx = e.clientX - rect.left;
+                let my = e.clientY - rect.top;
+                let snappedX = rectX + Math.floor((mx - rectX)/squareSize) * squareSize;
+                let snappedY = rectY + Math.floor((my - rectY)/squareSize) * squareSize;
+                squares[dragIndex].x = Math.min(Math.max(snappedX, rectX), rectX + rectWidth - squareSize);
+                squares[dragIndex].y = Math.min(Math.max(snappedY, rectY), rectY + rectHeight - squareSize);
+                draw();
+            }
+        });
+
+        canvas.addEventListener('mouseup', function(){
+            if(dragIndex >=0) squares[dragIndex].dragging = false;
+            dragIndex = -1;
+            draw();
+        });
+
+        document.getElementById('updateBtn').addEventListener('click', function(){
+            let newLength = parseFloat(document.getElementById('rectLength').value);
+            let newBreadth = parseFloat(document.getElementById('rectBreadth').value);
+            let newSquare = parseFloat(document.getElementById('squareSizeInput').value);
+            if(newLength>0 && newBreadth>0 && newSquare>0){
+                rectWidth = newLength * scale;
+                rectHeight = newBreadth * scale;
+                squareSize = newSquare * scale;
+                squares = [];
+                draw();
+            } else {
+                alert("Please enter positive numbers.");
+            }
+        });
+
+        draw();
+    </script>
+</body>
+</html>
